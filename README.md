@@ -126,6 +126,7 @@ flowchart LR
 
 ## Docs
 
+- [docs/skills/SKILL.md](docs/skills/SKILL.md) — skills library: one playbook per project type (LLM backend, LLM monorepo, Next.js UI studio, universal)
 - [AUDIT.md](AUDIT.md) — full audit: detection evidence, P0/P1/P2 findings, fixes, assumptions
 - [BENCHMARKS.md](BENCHMARKS.md) — before/after benchmark tables and method
 - [git-repo-caretaker/README.md](git-repo-caretaker/README.md) — app usage, API endpoints, Docker, models
