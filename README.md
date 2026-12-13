@@ -94,6 +94,21 @@ Full method and caveats in [BENCHMARKS.md](BENCHMARKS.md). Headlines:
 | Scan 503-file repo (new) | — | 4.54 ms/scan | new capability |
 | Webhook verify | fail-open accept | fail-closed reject | security bug fixed |
 
+## What improved (X improved Y by doing Z)
+
+| X (before) | Improved Y (after) | By doing Z |
+|---|---|---|
+| Tests 14/18 passing (77.8%) | **36/36 passing (100%)** | Reading env vars lazily in `config.py` instead of once at import (the stale-snapshot root cause of all 4 failures) — no test was weakened |
+| Ruff 59 findings | **0 findings** | Adding `pyproject.toml` (ruff config) + safe autofixes and manual fixes (renames, `raise ... from None`, collapsed conditions) |
+| Coverage 32% | **48%** (despite +535 new statements) | Adding `tests/test_production.py` covering config validation, webhook fail-closed, admin gating and the scanner (`llm_client` 24% → 68%) |
+| CI: bot workflows nested in `git-repo-caretaker/.github/` — **never ran** | Root CI runs lint + compile + tests (py3.11–3.13) + Docker build on every PR | Moving workflows to repo-root `.github/workflows/` with `working-directory: git-repo-caretaker`, and splitting dev deps into `requirements-dev.txt` |
+| Webhook accepted unsigned payloads when secret unset (fail-open) | Fail-closed: rejected unless secret set (local opt-in exists) | HMAC verification with lazy secret read + `CARETAKER_ALLOW_INSECURE_WEBHOOK` only for local dev |
+| `/run/*`, `/chat`, backup endpoints callable by anyone | Admin-gated (`ADMIN_TOKEN`, fail-closed 503) | Adding `_require_admin` header check on every manual endpoint |
+| No way to audit another repo | `run.py scan owner/repo` — read-only classification + P0/P1/P2 audit, confirm-gated additive PR | New `repo_scanner.py` (SKILL.md Phase-0 signals, 82% covered, ~4.5 ms per 503-file scan) |
+| No retries/pagination (100-item ceiling, 429/5xx fatal) | Bounded retries with `Retry-After`, full pagination | Central `_request` helper in `github_client.py` |
+| Runtime speed | **No claim** — health endpoint 3.82 → 4.30 ms mean in TestClient (middleware cost + noise) | Algorithms unchanged; see [BENCHMARKS.md](BENCHMARKS.md) for the honest method |
+
+
 ## Architecture
 
 ```mermaid
