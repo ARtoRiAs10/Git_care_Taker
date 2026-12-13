@@ -12,12 +12,16 @@ on:
         required: false
 
 jobs:
+  # App code lives in git-repo-caretaker/; workflows MUST run from repo root.
   triage:
     runs-on: ubuntu-latest
     permissions:
       issues: write
       pull-requests: write
 
+    defaults:
+      run:
+        working-directory: git-repo-caretaker
     steps:
       - name: Checkout
         uses: actions/checkout@v4

@@ -1,0 +1,17 @@
+# secrets / local env (SKILL.md is a local instruction file, never committed)
+.env
+SKILL.md
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+*.db
+*.sqlite
+data/
+*.zip
+.DS_Store

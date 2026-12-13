@@ -2,48 +2,73 @@
 github_client.py – Thin wrapper around the GitHub REST API.
 """
 
-import os
 import base64
-from typing import Optional
+import os
+
 import requests
 from loguru import logger
 
-GITHUB_TOKEN = os.getenv("GH_TOKEN")
+
+def _token():
+    return os.getenv("GH_TOKEN", "")
+
+
+GITHUB_TOKEN = _token()  # compat snapshot; _headers() re-reads env lazily
 BASE = "https://api.github.com"
 
 
 def _headers():
-    if not GITHUB_TOKEN:
-        raise EnvironmentError("GH_TOKEN environment variable is not set.")
+    if not _token():
+        raise OSError("GH_TOKEN environment variable is not set.")
     return {
-        "Authorization": f"token {GITHUB_TOKEN}",
+        "Authorization": f"token {_token()}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
 
 
+def _request(method: str, path: str, params: dict = None, body: dict = None):
+    """One HTTP call with bounded retries on 429/5xx (Retry-After aware, capped)."""
+    import time
+    last_exc = None
+    for attempt in range(3):
+        try:
+            verb = {"GET": requests.get, "POST": requests.post, "PATCH": requests.patch, "PUT": requests.put}[method]
+            r = verb(f"{BASE}{path}", headers=_headers(), params=params, json=body, timeout=30)
+        except requests.RequestException as exc:  # network error: retry, then raise
+            last_exc = exc
+            if attempt == 2:
+                raise
+            time.sleep(min(2 ** attempt, 5))
+            continue
+        if r.status_code in (429, 500, 502, 503, 504) and attempt < 2:
+            wait = r.headers.get("Retry-After")
+            try:
+                delay = min(float(wait), 5.0) if wait else float(2 ** attempt)
+            except ValueError:
+                delay = float(2 ** attempt)
+            logger.warning(f"{method} {path} -> {r.status_code}; retrying in {delay}s")
+            time.sleep(delay)
+            continue
+        r.raise_for_status()
+        return r.json() if r.content else {}
+    raise last_exc  # pragma: no cover
+
+
 def _get(path: str, params: dict = None) -> dict:
-    r = requests.get(f"{BASE}{path}", headers=_headers(), params=params, timeout=30)
-    r.raise_for_status()
-    return r.json()
+    return _request("GET", path, params=params)
 
 
 def _post(path: str, body: dict) -> dict:
-    r = requests.post(f"{BASE}{path}", headers=_headers(), json=body, timeout=30)
-    r.raise_for_status()
-    return r.json()
+    return _request("POST", path, body=body)
 
 
 def _patch(path: str, body: dict) -> dict:
-    r = requests.patch(f"{BASE}{path}", headers=_headers(), json=body, timeout=30)
-    r.raise_for_status()
-    return r.json()
+    return _request("PATCH", path, body=body)
 
 
 def _put(path: str, body: dict) -> dict:
-    r = requests.put(f"{BASE}{path}", headers=_headers(), json=body, timeout=30)
-    r.raise_for_status()
-    return r.json()
+    return _request("PUT", path, body=body)
 
 
 # ─── Repo ────────────────────────────────────────────────────────────────────
@@ -68,7 +93,7 @@ def get_file_content(repo: str, path: str, branch: str = "main") -> str:
         raise
 
 
-def get_file_sha(repo: str, path: str, branch: str = "main") -> Optional[str]:
+def get_file_sha(repo: str, path: str, branch: str = "main") -> str | None:
     try:
         data = _get(f"/repos/{repo}/contents/{path}", params={"ref": branch})
         return data.get("sha")
@@ -123,7 +148,13 @@ def create_pr(repo: str, title: str, body: str, head: str, base: str = "main") -
 
 
 def list_open_prs(repo: str) -> list:
-    return _get(f"/repos/{repo}/pulls", params={"state": "open", "per_page": 50})
+    prs, page = [], 1
+    while True:
+        batch = _get(f"/repos/{repo}/pulls", params={"state": "open", "per_page": 100, "page": page})
+        prs.extend(batch)
+        if len(batch) < 100:
+            return prs
+        page += 1
 
 
 def get_pr(repo: str, pr_number: int) -> dict:
@@ -141,7 +172,13 @@ def post_pr_review_comment(repo: str, pr_number: int, body: str) -> dict:
 # ─── Issues ──────────────────────────────────────────────────────────────────
 
 def list_open_issues(repo: str) -> list:
-    issues = _get(f"/repos/{repo}/issues", params={"state": "open", "per_page": 100})
+    issues, page = [], 1
+    while True:
+        batch = _get(f"/repos/{repo}/issues", params={"state": "open", "per_page": 100, "page": page})
+        issues.extend(batch)
+        if len(batch) < 100:
+            break
+        page += 1
     # Filter out PRs (GitHub returns PRs in the issues list)
     return [i for i in issues if "pull_request" not in i]
 
@@ -170,7 +207,7 @@ def search_issues(repo: str, query: str) -> list:
 
 def ensure_labels_exist(repo: str) -> None:
     """Create standard labels if they don't exist."""
-    existing = {l["name"] for l in _get(f"/repos/{repo}/labels", params={"per_page": 100})}
+    existing = {lbl["name"] for lbl in _get(f"/repos/{repo}/labels", params={"per_page": 100})}
     standard = [
         ("bug", "d73a4a", "Something isn't working"),
         ("enhancement", "a2eeef", "New feature or request"),
@@ -197,7 +234,7 @@ def list_releases(repo: str) -> list:
     return _get(f"/repos/{repo}/releases", params={"per_page": 10})
 
 
-def get_latest_release(repo: str) -> Optional[dict]:
+def get_latest_release(repo: str) -> dict | None:
     try:
         return _get(f"/repos/{repo}/releases/latest")
     except requests.HTTPError:

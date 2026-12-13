@@ -9,9 +9,8 @@ Capabilities:
   • Add summary comment to new PRs with review checklist
 """
 
-import os
 import json
-from typing import Optional
+
 from loguru import logger
 
 import github_client as gh
@@ -58,7 +57,7 @@ Example output: ["bug", "good first issue"]"""
     try:
         result = call_llm(prompt, json_mode=True, max_tokens=100)
         if isinstance(result, list):
-            valid = [l for l in result if l in VALID_LABELS]
+            valid = [lbl for lbl in result if lbl in VALID_LABELS]
             return valid or ["question"]
         return ["question"]
     except Exception as e:
@@ -78,7 +77,7 @@ def find_duplicates(repo: str, title: str, current_number: int) -> list:
 
 # ─── Assignee selection ───────────────────────────────────────────────────────
 
-def suggest_assignee(title: str, body: str, maintainers: list) -> Optional[str]:
+def suggest_assignee(title: str, body: str, maintainers: list) -> str | None:
     """Use the LLM to pick the most appropriate maintainer."""
     if not maintainers:
         return None
@@ -254,7 +253,7 @@ def triage_all_open(repo: str) -> list:
     for issue in issues:
         number = issue["number"]
         # Skip if already has a bot label/comment
-        labels = [l["name"] for l in issue.get("labels", [])]
+        labels = [lbl["name"] for lbl in issue.get("labels", [])]
         if "bot" in labels:
             logger.debug(f"Issue #{number} already processed, skipping.")
             continue

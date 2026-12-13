@@ -6,17 +6,16 @@ Supports: Python (requirements.txt / pyproject.toml), Node.js (package.json),
           Ruby (Gemfile), and Rust (Cargo.toml).
 """
 
+import json
 import os
 import re
-import json
 from dataclasses import dataclass
-from typing import Optional
+
 import requests
 from loguru import logger
 
 import github_client as gh
 from llm_client import call_llm
-
 
 # ─── Data types ───────────────────────────────────────────────────────────────
 
@@ -32,7 +31,7 @@ class Dependency:
 
 # ─── Version fetchers ─────────────────────────────────────────────────────────
 
-def _fetch_pypi_latest(package: str) -> Optional[str]:
+def _fetch_pypi_latest(package: str) -> str | None:
     try:
         r = requests.get(f"https://pypi.org/pypi/{package}/json", timeout=10)
         r.raise_for_status()
@@ -41,7 +40,7 @@ def _fetch_pypi_latest(package: str) -> Optional[str]:
         return None
 
 
-def _fetch_npm_latest(package: str) -> Optional[str]:
+def _fetch_npm_latest(package: str) -> str | None:
     try:
         r = requests.get(f"https://registry.npmjs.org/{package}/latest", timeout=10)
         r.raise_for_status()
@@ -274,7 +273,8 @@ def run(repo: str, branch: str = "main", dry_run: bool = False) -> dict:
             logger.info("Dry run – skipping PR creation.")
             return result
 
-        for dep in outdated[:MAX_PRS_PER_RUN]:
+        max_prs = int(os.getenv("MAX_DEPENDENCY_PRS", MAX_PRS_PER_RUN))
+        for dep in outdated[:max_prs]:
             try:
                 pr_url = _create_dependency_pr(repo, dep, branch)
                 if pr_url:

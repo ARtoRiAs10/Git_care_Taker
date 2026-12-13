@@ -6,25 +6,16 @@ Can be started standalone: `python scheduler.py`
 """
 
 import os
-import yaml
+
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 from loguru import logger
 
-import readme_bot
-import triage_bot
 import dependency_bot
 import personal_assistant
-
-CONFIG_PATH = os.getenv("CONFIG_PATH", "config.yaml")
-
-
-def load_config() -> dict:
-    if os.path.exists(CONFIG_PATH):
-        with open(CONFIG_PATH) as f:
-            return yaml.safe_load(f) or {}
-    return {}
-
+import readme_bot
+import triage_bot
+from config import load_config  # noqa: F401  (single validated entry point)
 
 # ─── Task wrappers ────────────────────────────────────────────────────────────
 
