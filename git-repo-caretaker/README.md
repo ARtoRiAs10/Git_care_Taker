@@ -9,6 +9,7 @@ maintenance tasks — powered by free LLMs via [OpenRouter](https://openrouter.a
 | 🏷️ **Triage Bot** | Labels new issues, detects duplicates, posts first-response comments |
 | ⬆️ **Dependency Bot** | Detects outdated packages and opens update PRs |
 | 📋 **Personal Assistant** | Release summaries, daily digests, meeting agendas, notebook backups |
+| 🔎 **Repo Scanner (new)** | Read-only production audit of ANY `owner/repo` you name — classification, P0/P1/P2 findings, score; writes nothing without your explicit confirmation |
 
 ---
 
@@ -73,6 +74,9 @@ python run.py digest  owner/repo --assignee alice [--email]
 python run.py agenda  owner/repo
 python run.py release owner/repo
 python run.py backup  --dir ~/notebooks --backup-repo owner/backups
+python run.py scan    owner/my-repo            # read-only audit (default)
+python run.py scan    owner/my-repo --md AUDIT.md
+python run.py scan    owner/my-repo --open-pr  # asks first; --yes skips the prompt
 ```
 
 ---
@@ -131,6 +135,8 @@ docker compose down
 ---
 
 ## ⚙️ GitHub Actions (no server needed)
+
+> Workflows live at the **repo root** `.github/workflows/` (GitHub ignores nested ones) with `working-directory: git-repo-caretaker`. Root `ci.yml` runs lint+tests+Docker on every PR.
 
 The `.github/workflows/` directory contains three workflows that run entirely
 inside GitHub's free CI — no server required:
@@ -194,6 +200,9 @@ git-repo-caretaker/
 ├── config.yaml             # Main configuration
 ├── .env.example            # Environment variable template
 ├── requirements.txt
+├── requirements-dev.txt      # pytest/ruff (CI)
+├── config.py                 # validated config (single entry point)
+├── repo_scanner.py           # read-only audit of any repo you name
 ├── Dockerfile
 ├── docker-compose.yml
 ├── tests/
@@ -211,11 +220,12 @@ git-repo-caretaker/
 
 - **Never** commit `.env` to git — it's in `.gitignore`.
 - Use a **fine-grained GitHub token** scoped to just the target repo.
-- Set `GITHUB_WEBHOOK_SECRET` so the server rejects unsigned payloads.
+- Set `GITHUB_WEBHOOK_SECRET` so the server rejects unsigned payloads (fail-closed if unset; `CARETAKER_ALLOW_INSECURE_WEBHOOK=1` for local dev only).
+- Set `ADMIN_TOKEN` — `/run/*`, `/chat` and `/run/scan` require it (`X-Caretaker-Token` header) and fail closed (503) without it.
 - Run the Docker container as a non-root user (already configured).
 
 ---
 
 ## 📄 License
 
-MIT — do whatever you want with it.
+Apache-2.0 — see the root LICENSE.

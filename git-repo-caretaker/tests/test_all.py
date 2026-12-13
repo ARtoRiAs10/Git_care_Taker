@@ -5,9 +5,9 @@ Run with: pytest tests/ -v
 """
 
 import json
-import pytest
 from unittest.mock import MagicMock, patch
 
+import pytest
 
 # ─── LLM Client ───────────────────────────────────────────────────────────────
 
@@ -48,7 +48,9 @@ class TestLLMClient:
 class TestGitHubClient:
     def test_headers_raise_without_token(self, monkeypatch):
         monkeypatch.delenv("GH_TOKEN", raising=False)
-        import importlib, github_client
+        import importlib
+
+        import github_client
         importlib.reload(github_client)
         with pytest.raises(EnvironmentError):
             github_client._headers()
@@ -142,7 +144,7 @@ class TestDependencyBot:
         assert _normalize_version("~=1.4.2") == "1.4.2"
 
     def test_bump_requirements_txt(self):
-        from dependency_bot import _bump_requirements_txt, Dependency
+        from dependency_bot import Dependency, _bump_requirements_txt
         content = "requests==2.28.0\nflask==2.0.0"
         dep = Dependency("requests", "2.28.0", "2.31.0", "python")
         result = _bump_requirements_txt(content, dep)
@@ -155,6 +157,7 @@ class TestDependencyBot:
 class TestApp:
     def test_health_endpoint(self):
         from fastapi.testclient import TestClient
+
         from app import app
         client = TestClient(app)
         response = client.get("/health")
@@ -165,6 +168,7 @@ class TestApp:
         import os
         os.environ["GITHUB_WEBHOOK_SECRET"] = "secret123"
         from fastapi.testclient import TestClient
+
         from app import app
         client = TestClient(app)
         response = client.post(

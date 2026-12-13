@@ -3,13 +3,17 @@ llm_client.py – OpenRouter LLM client with function-calling support.
 Uses openai/gpt-oss-120b:free or fallback free models.
 """
 
-import os
 import json
+import os
+
 import requests
-from typing import Optional, Union
 from loguru import logger
 
-OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
+
+def _api_key():
+    return os.getenv("OPENROUTER_API_KEY", "")
+
+
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
 # Model priority list (free models on OpenRouter)
@@ -21,18 +25,22 @@ FREE_MODELS = [
     "meta-llama/llama-3.1-8b-instruct:free",
 ]
 
-DEFAULT_MODEL = os.getenv("OPENROUTER_MODEL", "openai/gpt-oss-120b:free")
+def _default_model():
+    return os.getenv("OPENROUTER_MODEL") or "openai/gpt-oss-120b:free"
+
+
+DEFAULT_MODEL = _default_model()  # compat snapshot; call_llm re-reads env lazily
 
 
 def call_llm(
     prompt: str,
     system: str = "You are a helpful AI assistant for GitHub repository management.",
-    model: Optional[str] = None,
+    model: str | None = None,
     json_mode: bool = False,
-    tools: Optional[list] = None,
+    tools: list | None = None,
     max_tokens: int = 4096,
     temperature: float = 0.3,
-) -> Union[str, dict]:
+) -> str | dict:
     """
     Call the OpenRouter LLM API.
 
@@ -49,13 +57,14 @@ def call_llm(
         str  – plain text response.
         dict – parsed JSON when json_mode=True.
     """
-    if not OPENROUTER_API_KEY:
-        raise EnvironmentError("OPENROUTER_API_KEY is not set.")
+    api_key = _api_key()
+    if not api_key:
+        raise OSError("OPENROUTER_API_KEY is not set.")
 
-    chosen_model = model or DEFAULT_MODEL
+    chosen_model = model or _default_model()
 
     headers = {
-        "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+        "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
         "HTTP-Referer": "https://github.com/git-repo-caretaker",
         "X-Title": "Git-Repo-Caretaker",
@@ -83,6 +92,7 @@ def call_llm(
     # Try with the chosen model, then fall back to alternatives
     models_to_try = [chosen_model] + [m for m in FREE_MODELS if m != chosen_model]
 
+    content = ""
     for attempt_model in models_to_try:
         payload["model"] = attempt_model
         try:

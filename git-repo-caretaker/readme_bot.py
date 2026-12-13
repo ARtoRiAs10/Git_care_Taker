@@ -9,17 +9,17 @@ Flow:
   5. If the result is meaningfully different, create a bot branch and open a PR.
 """
 
-import os
 import hashlib
-import re
+import os
 from pathlib import Path
+
 from loguru import logger
 
 import github_client as gh
 from llm_client import call_llm
 
-
 # ─── Helpers ─────────────────────────────────────────────────────────────────
+
 
 def _levenshtein_ratio(a: str, b: str) -> float:
     """Very cheap approximate similarity (based on length difference + shared n-grams)."""
@@ -42,13 +42,20 @@ def _sha(text: str) -> str:
 
 INTERESTING_PATHS = {
     "configs": [
-        "pyproject.toml", "setup.py", "setup.cfg",
-        "package.json", "Cargo.toml", "go.mod",
-        "composer.json", "pom.xml",
+        "pyproject.toml",
+        "setup.py",
+        "setup.cfg",
+        "package.json",
+        "Cargo.toml",
+        "go.mod",
+        "composer.json",
+        "pom.xml",
     ],
     "requirements": [
-        "requirements.txt", "requirements-dev.txt",
-        "Pipfile", "poetry.lock",
+        "requirements.txt",
+        "requirements-dev.txt",
+        "Pipfile",
+        "poetry.lock",
     ],
     "ci": [
         ".github/workflows/ci.yml",
@@ -56,8 +63,11 @@ INTERESTING_PATHS = {
         ".github/workflows/build.yml",
     ],
     "docs": [
-        "docs/index.md", "docs/README.md",
-        "CONTRIBUTING.md", "CHANGELOG.md", "LICENSE",
+        "docs/index.md",
+        "docs/README.md",
+        "CONTRIBUTING.md",
+        "CHANGELOG.md",
+        "LICENSE",
     ],
 }
 
@@ -85,13 +95,17 @@ def extract_repo_metadata(repo: str, branch: str = "main") -> dict:
         p = entry["path"]
         if p.endswith("__init__.py") and entry.get("size", 0) < 5000:
             meta["modules"].append(p)
-        if p.endswith((".py", ".ts", ".js")) and "test" not in p.lower():
-            if entry.get("size", 0) < 8000 and len(meta["source_samples"]) < 5:
-                content = gh.get_file_content(repo, p, branch)
-                meta["source_samples"][p] = content[:MAX_FILE_CHARS]
+        if (
+            p.endswith((".py", ".ts", ".js"))
+            and "test" not in p.lower()
+            and entry.get("size", 0) < 8000
+            and len(meta["source_samples"]) < 5
+        ):
+            content = gh.get_file_content(repo, p, branch)
+            meta["source_samples"][p] = content[:MAX_FILE_CHARS]
 
     # ── Config / manifest files ───────────────────────────────────────────
-    for category, paths in INTERESTING_PATHS.items():
+    for _category, paths in INTERESTING_PATHS.items():
         for p in paths:
             if p in tree_paths:
                 content = gh.get_file_content(repo, p, branch)
@@ -118,16 +132,17 @@ def extract_repo_metadata(repo: str, branch: str = "main") -> dict:
 
 # ─── README generation ───────────────────────────────────────────────────────
 
-def generate_readme(meta: dict) -> str:
-    repo_name = meta["repo"].split("/")[-1]
-    badges_str = "\n".join(meta["badges"]) if meta["badges"] else "_(no CI badges detected)_"
-    configs_str = "\n\n".join(
-        f"**{k}**:\n```\n{v[:800]}\n```" for k, v in meta["configs"].items()
-    ) or "_(no config files found)_"
 
-    sources_str = "\n\n".join(
-        f"**{k}**:\n```python\n{v[:600]}\n```" for k, v in list(meta["source_samples"].items())[:3]
-    ) or "_(no source files sampled)_"
+def generate_readme(meta: dict) -> str:
+    badges_str = "\n".join(meta["badges"]) if meta["badges"] else "_(no CI badges detected)_"
+    configs_str = (
+        "\n\n".join(f"**{k}**:\n```\n{v[:800]}\n```" for k, v in meta["configs"].items()) or "_(no config files found)_"
+    )
+
+    sources_str = (
+        "\n\n".join(f"**{k}**:\n```python\n{v[:600]}\n```" for k, v in list(meta["source_samples"].items())[:3])
+        or "_(no source files sampled)_"
+    )
 
     existing_hint = (
         f"\n\nExisting README to improve:\n```\n{meta['existing_readme'][:2000]}\n```"
@@ -138,8 +153,8 @@ def generate_readme(meta: dict) -> str:
     prompt = f"""You are a senior developer and technical writer creating a thorough, impressive GitHub README.
 Your output should rival the quality of top open-source projects like FastAPI, Rich, or Pydantic.
 
-Repository: {meta['repo']}
-Default branch: {meta['branch']}
+Repository: {meta["repo"]}
+Default branch: {meta["branch"]}
 
 CI Badges (include exactly as-is):
 {badges_str}
@@ -151,7 +166,7 @@ Source file samples:
 {sources_str}
 
 Python modules found:
-{', '.join(meta['modules'][:10]) or 'none'}
+{", ".join(meta["modules"][:10]) or "none"}
 {existing_hint}
 
 Write a COMPREHENSIVE, DETAILED README.md in Markdown. Include ALL of the following sections,
@@ -187,6 +202,7 @@ Rules:
 
 
 # ─── PR creation ─────────────────────────────────────────────────────────────
+
 
 def push_readme_pr(repo: str, new_readme: str, branch: str = "main") -> str:
     """Create a bot branch, push new README, open a PR. Returns PR URL."""
@@ -240,8 +256,9 @@ def run(repo: str, branch: str = "main", force: bool = False) -> dict:
 
         if not force:
             similarity = _levenshtein_ratio(existing, new_readme)
-            logger.info(f"Similarity score: {similarity:.2f} (threshold {SIMILARITY_THRESHOLD})")
-            if similarity >= SIMILARITY_THRESHOLD:
+            threshold = float(os.getenv("README_SIMILARITY_THRESHOLD", SIMILARITY_THRESHOLD))
+            logger.info(f"Similarity score: {similarity:.2f} (threshold {threshold})")
+            if similarity >= threshold:
                 result["action"] = "skipped"
                 result["details"] = f"README is already {similarity:.0%} similar. No update needed."
                 logger.info(result["details"])
@@ -263,7 +280,8 @@ def run(repo: str, branch: str = "main", force: bool = False) -> dict:
 # ─── CLI ──────────────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
-    import argparse, json
+    import argparse
+    import json
 
     parser = argparse.ArgumentParser(description="Auto-generate GitHub README")
     parser.add_argument("repo", help="owner/repo-name")

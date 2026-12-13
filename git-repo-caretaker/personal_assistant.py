@@ -8,23 +8,30 @@ Features:
   4. meeting_agenda    – Generate a bullet-point agenda from recent PRs & issues.
 """
 
-import os
+import base64
 import io
 import json
-import zipfile
-import base64
+import os
 import smtplib
-from datetime import datetime, timezone
-from pathlib import Path
-from email.mime.text import MIMEText
+import zipfile
+from datetime import UTC, datetime
 from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
+from pathlib import Path
+
 from loguru import logger
 
 import github_client as gh
 from llm_client import call_llm
 
-
 # ─── 1. Release summary ───────────────────────────────────────────────────────
+
+
+def _long_date() -> str:
+    """Portable long date (strftime %-d is not available on Windows)."""
+    now = datetime.now(UTC)
+    return now.strftime("%A, %B ") + str(now.day) + now.strftime(" %Y")
+
 
 def release_summary(repo: str) -> dict:
     """Generate an LLM-written post-mortem summary for the latest release."""
@@ -51,7 +58,7 @@ Repository: {repo}
 Release: {name} ({tag})
 Published: {published}
 Original release notes:
-{body[:1000] or '(none provided)'}
+{body[:1000] or "(none provided)"}
 
 Recent commit messages:
 {json.dumps(commit_msgs, indent=2)}
@@ -78,16 +85,14 @@ Keep it professional and under 300 words."""
 
 # ─── 2. Daily to-do digest ────────────────────────────────────────────────────
 
+
 def daily_todo_digest(repo: str, assignee: str, send_email: bool = False) -> dict:
     """Summarise all open issues assigned to `assignee` and optionally email them."""
     result = {"action": "none", "issue_count": 0, "digest": ""}
 
     try:
         all_issues = gh.list_open_issues(repo)
-        my_issues = [
-            i for i in all_issues
-            if any(a["login"] == assignee for a in i.get("assignees", []))
-        ]
+        my_issues = [i for i in all_issues if any(a["login"] == assignee for a in i.get("assignees", []))]
         result["issue_count"] = len(my_issues)
 
         if not my_issues:
@@ -96,11 +101,11 @@ def daily_todo_digest(repo: str, assignee: str, send_email: bool = False) -> dic
             return result
 
         issue_list = "\n".join(
-            f"- #{i['number']}: {i['title']} (labels: {', '.join(l['name'] for l in i.get('labels', []))})"
+            f"- #{i['number']}: {i['title']} (labels: {', '.join(lbl['name'] for lbl in i.get('labels', []))})"
             for i in my_issues[:20]
         )
 
-        today = datetime.now(timezone.utc).strftime("%A, %B %-d %Y")
+        today = _long_date()
         prompt = f"""You are a productivity assistant writing a daily to-do digest.
 
 Date: {today}
@@ -140,7 +145,7 @@ def _send_digest_email(to_user: str, digest: str, date: str):
     smtp_port = int(os.getenv("SMTP_PORT", "587"))
     smtp_user = os.getenv("SMTP_USER")
     smtp_pass = os.getenv("SMTP_PASS")
-    to_email  = os.getenv("DIGEST_EMAIL")
+    to_email = os.getenv("DIGEST_EMAIL")
 
     if not all([smtp_user, smtp_pass, to_email]):
         logger.warning("SMTP not configured. Skipping email.")
@@ -162,6 +167,7 @@ def _send_digest_email(to_user: str, digest: str, date: str):
 
 # ─── 3. Notebook / file backup ────────────────────────────────────────────────
 
+
 def backup_notebooks(
     local_dir: str,
     backup_repo: str,
@@ -180,7 +186,7 @@ def backup_notebooks(
             result["error"] = f"Directory not found: {local_dir}"
             return result
 
-        files = [f for f in source.rglob("*") if f.suffix in extensions and f.is_file()]
+        files = [f for f in source.rglob("*") if f.suffix in extensions and f.is_file() and not f.is_symlink()]
         if not files:
             result["action"] = "nothing_to_backup"
             return result
@@ -193,7 +199,7 @@ def backup_notebooks(
         buf.seek(0)
         zip_bytes = buf.read()
 
-        date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        date_str = datetime.now(UTC).strftime("%Y-%m-%d")
         archive_path = f"backups/{date_str}.zip"
 
         # Push to GitHub
@@ -207,11 +213,13 @@ def backup_notebooks(
 
         gh._put(f"/repos/{backup_repo}/contents/{archive_path}", body)
 
-        result.update({
-            "action": "backed_up",
-            "files_backed_up": len(files),
-            "path": archive_path,
-        })
+        result.update(
+            {
+                "action": "backed_up",
+                "files_backed_up": len(files),
+                "path": archive_path,
+            }
+        )
         logger.success(f"Backed up {len(files)} files to {backup_repo}/{archive_path}")
 
     except Exception as e:
@@ -223,6 +231,7 @@ def backup_notebooks(
 
 # ─── 4. Meeting agenda ────────────────────────────────────────────────────────
 
+
 def meeting_agenda(repo: str, n_prs: int = 5, n_issues: int = 5) -> dict:
     """Generate a bullet-point meeting agenda from recent PRs and open issues."""
     result = {"action": "none", "agenda": ""}
@@ -233,21 +242,21 @@ def meeting_agenda(repo: str, n_prs: int = 5, n_issues: int = 5) -> dict:
 
         pr_lines = [f"- PR #{p['number']}: {p['title']} (by @{p['user']['login']})" for p in open_prs]
         issue_lines = [
-            f"- Issue #{i['number']}: {i['title']} (labels: {', '.join(l['name'] for l in i.get('labels', []))})"
+            f"- Issue #{i['number']}: {i['title']} (labels: {', '.join(lbl['name'] for lbl in i.get('labels', []))})"
             for i in open_issues
         ]
 
-        today = datetime.now(timezone.utc).strftime("%A, %B %-d %Y")
+        today = _long_date()
         prompt = f"""You are a project manager generating a team sync meeting agenda.
 
 Date: {today}
 Repository: {repo}
 
 Open Pull Requests ({len(open_prs)}):
-{chr(10).join(pr_lines) or '(none)'}
+{chr(10).join(pr_lines) or "(none)"}
 
 Open Issues ({len(open_issues)}):
-{chr(10).join(issue_lines) or '(none)'}
+{chr(10).join(issue_lines) or "(none)"}
 
 Write a structured meeting agenda in Markdown:
 1. **Welcome & Quick Wins** (2 min)

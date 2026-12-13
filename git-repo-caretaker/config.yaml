@@ -5,7 +5,7 @@
 # ─────────────────────────────────────────────────────────────────────────────
 
 # Target GitHub repository (owner/repo-name)
-repo: "ARtorias742/openDoc_up"
+repo: "owner/your-repo"  # <-- set YOUR repo (sample placeholder; env GITHUB_REPO overrides)
 
 # Default branch to read from and create bot branches against
 branch: "main"
