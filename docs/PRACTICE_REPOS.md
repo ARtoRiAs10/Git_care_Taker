@@ -119,3 +119,19 @@ workflow, and a capstone tying the final lessons together.
   `npx tsc --noEmit` after `npm install` (scaffold included where relevant).
 - LLM stages use a bigram baseline on CPU by design (chapter-scale); the
   pipeline contracts are the same ones a transformer run would use.
+
+## Update — labml-pylit notes site (my_notes v2)
+
+The combined docs site was rebuilt in the layout reverse-engineered from
+labml's Multi-Headed Attention page (`nn.labml.ai/transformers/mha.html`):
+**explanation left / code right** per lesson section, line-numbered
+highlighted code, click-identifier highlighting, KaTeX maths, light/dark
+palettes, image modal. Analysis: `my_notes/LABML_ANALYSIS.md`;
+generator: `my_notes/scripts/build_site.py` (the earlier
+`scripts/add_revision_pack_and_site.py` sidebar layout is superseded for
+the site; revision packs/CI in that script remain in use).
+Live: https://artorias10.github.io/my_notes/ (GitHub Pages via Actions,
+`my_notes/.github/workflows/pages.yml`).
+Note: the generated `ci.yml` echo line in the practice repos contained an
+unquoted `:` that broke YAML parsing — fixed in my_notes (`fix(ci): quote
+echo string`); apply the same one-line fix in the remaining repos.
