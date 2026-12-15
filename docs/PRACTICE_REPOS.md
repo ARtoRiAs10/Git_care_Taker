@@ -19,6 +19,7 @@ workflow, and a capstone tying the final lessons together.
 |---|---|
 | Repos built | 38 (url34–url83 list; url79 was not in the list) |
 | Lesson topics with doc+code+assignment+real-world | 654 |
+| Interview files (Top-50 Q&A + code + revision) | 38/38 repos, exactly 50 questions each |
 | Coverage validators passing | 38/38 |
 | Python lesson files passing `py_compile` | 221/221 |
 | Runnable spot-checks executed | Python, JavaScript, Go, C, Java, Rust lessons ran; LLM pipeline ran all 6 stages |
