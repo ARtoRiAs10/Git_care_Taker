@@ -20,6 +20,9 @@ workflow, and a capstone tying the final lessons together.
 | Repos built | 38 (url34–url83 list; url79 was not in the list) |
 | Lesson topics with doc+code+assignment+real-world | 654 |
 | Interview files (Top-50 Q&A + code + revision) | 38/38 repos, exactly 50 questions each |
+| Revision pack | CHEAT_SHEET.md + flashcards.tsv (Anki) + quiz.py mock runner + roadmap/time estimates, 38/38 |
+| Combined docs website | my_notes/site/: index + 38 project pages + 38 notes pages, LabML-style, Vercel-ready (vercel.json) |
+| Spring track in java_practice | 23 Spring/Boot lessons (#21–43) + SPRING_INTERVIEW_QUESTIONS.md (Top-50 Spring Q&A) |
 | Coverage validators passing | 38/38 |
 | Python lesson files passing `py_compile` | 221/221 |
 | Runnable spot-checks executed | Python, JavaScript, Go, C, Java, Rust lessons ran; LLM pipeline ran all 6 stages |
