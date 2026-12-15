@@ -79,5 +79,77 @@ def main():
     PROFILE.write_text(txt)
     print(f"profile updated: 3D showcase + top {len(repos)} repos ({', '.join(r['name'] for r in repos[:3])}…)")
 
+
+def professional_extras(txt):
+    """Small, additive polish — existing content is kept untouched."""
+    # 1) Collapsible table of contents after the hero
+    toc = """<!-- TOC START -->
+<details>
+<summary><b>📑 Contents</b> — jump to a section</summary>
+
+- [🧭 About](#-about) · [🧰 Tech Arsenal](#-tech-arsenal) · [🚀 Featured Projects](#-featured-projects)
+- [🏎️ 3D design & motion](#️-3d-design--motion--racing-rings-and-blue-flames) · [⭐ Top repositories](#-top-repositories--by-community-signal)
+- [🎮 Games & simulations](#-games--simulations) · [🏗️ How I work](#️-how-i-work) · [📊 GitHub stats](#-github-stats)
+
+</details>
+<!-- TOC END -->
+
+"""
+    if "<!-- TOC START -->" not in txt:
+        txt = txt.replace("## 🧭 About", toc + "## 🧭 About", 1)
+    # 2) "Ask me about" chips at the end of the About bullets (before Tech Arsenal)
+    chips = """<!-- ASK START -->
+**💬 Ask me about:** `kernels & containers` · `RAG / LLM pipelines` · `Terraform & Kubernetes` · `3D motion studies` · `building from scratch, then hardening`
+<!-- ASK END -->
+
+"""
+    if "<!-- ASK START -->" not in txt:
+        txt = txt.replace("## 🧰 Tech Arsenal", chips + "## 🧰 Tech Arsenal", 1)
+    # 3) Practice programme highlight before the 3D showcase
+    prog = """<!-- PRACTICE PROGRAMME START -->
+## 📚 Practice programme — 38 complete curricula
+
+654 lessons across 38 repos (languages, systems, infra, data & AI) — each with detailed docs, runnable code,
+5-part assignments, Top-50 interview Q&A (1,900 questions), cheat sheets, flashcards and mock-quiz runners.
+
+🌐 Combined docs website: [**my_notes — Practice Docs**](https://github.com/ARtoRiAs10/my_notes) (one deployable site, a page per project) ·
+🛠️ Generator & audit trail: [**Git_care_Taker**](https://github.com/ARtoRiAs10/Git_care_Taker)
+
+<!-- PRACTICE PROGRAMME END -->
+
+"""
+    if "<!-- PRACTICE PROGRAMME START -->" not in txt:
+        txt = txt.replace("<!-- 3D SHOWCASE START -->", prog + "<!-- 3D SHOWCASE START -->", 1)
+    # 4) Streak card under the existing stats row
+    streak = """<!-- STREAK START -->
+<p align="center">
+  <img height="160" src="https://github-readme-streak-stats.herokuapp.com/?user=ARtoRiAs10&theme=tokyonight&hide_border=true" alt="GitHub contribution streak" />
+</p>
+<!-- STREAK END -->
+"""
+    if "<!-- STREAK START -->" not in txt:
+        anchor = "## 🐍 Contribution snake"
+        txt = txt.replace(anchor, streak + "\n" + anchor, 1) if anchor in txt else txt + streak
+    # 5) Gradient capsule footer above the closing quote
+    capsule = """<!-- CAPSULE START -->
+<p align="center">
+  <img width="100%" src="https://capsule-render.vercel.app/api?type=waving&color=gradient&height=80&section=footer&text=BUILD%20FROM%20SCRATCH%20-%20SHIP%20LIKE%20IT%20MATTERS&fontSize=16&fontColor=ffffff" alt="" />
+</p>
+<!-- CAPSULE END -->
+
+"""
+    if "<!-- CAPSULE START -->" not in txt:
+        anchor = '**"Understand it from the metal up'
+        txt = txt.replace(anchor, capsule + anchor, 1) if anchor in txt else txt + capsule
+    return txt
+
+# hook extras into main run (idempotent)
+_orig_main = main
+def main():  # noqa: F811 - wraps original
+    _orig_main()
+    txt = PROFILE.read_text()
+    PROFILE.write_text(professional_extras(txt))
+    print("professional extras applied (TOC, ask-me-about, practice programme, streak, capsule footer)")
+
 if __name__ == "__main__":
     main()
