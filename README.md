@@ -132,4 +132,24 @@ flowchart LR
 - [git-repo-caretaker/README.md](git-repo-caretaker/README.md) — app usage, API endpoints, Docker, models
 - [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CHANGELOG.md](CHANGELOG.md)
 
+## Practice Repos Programme (38 complete curricula)
+
+All 38 named practice repos (erlang_, Framer-motion_Practice, Kotlin_practice,
+react, Redux_Practice, C-_, javaScript_Practice, c-plus_practice, Assembly_lang,
+dart_practice, github, rust_basicss, Julia-, Big_data, R-, Scala,
+pytorch_practice, terraform, jenkins, python-dsa, more_practice_in_erlang,
+Ros__, elixir, odin, Go/Java system design, LLM_from_Scratch, java_practice,
+TypeScript, go_practice_, Java_dsa, PySide6, Kubernetes, Docker,
+practice-backend, my_notes, Streamlit, chatbot) now have complete topic
+curricula: per topic a detailed doc (subtopic breakdown), runnable code, a
+5-part practice assignment with TDD/BDD acceptance criteria, and a real-world
+use-case scenario — 654 lessons total, validators 38/38 passing. These are
+practice repos (no production-grade framing); Big_data covers 16 frameworks
+each with a simple project, LLM_from_Scratch ships a runnable
+pretrain→SFT→distillation→DPO→SWE-eval pipeline, and my_notes is a static
+notes website indexing them all. Full table, method and honest limitations
+(push needs a write token — see `scripts/push_practice_repos.sh`):
+[docs/PRACTICE_REPOS.md](docs/PRACTICE_REPOS.md). Regenerate with
+`python3 scripts/upgrade_practice_repos.py`.
+
 License: Apache-2.0 (see [LICENSE](LICENSE)).
