@@ -275,6 +275,7 @@ def index_page(metas):
           f'<p class="meta">{esc(repo)} · {len(m.get("topics", []))} lessons · {esc(m.get("language",""))}</p>'
           f'<p>{esc((m.get("topics") or [{}])[0].get("real_world","") if m.get("topics") else "")}</p></div>')
     body = ("<h1>📚 Practice Docs — every project, one website</h1>"
+      "<p><img src=\"assets/racing-3d.gif\" alt=\"Animated racing car — 3D motion study\" style=\"width:100%;border-radius:8px\"></p>"
       "<p>Complete topic curricula for 38 practice repos: detailed lesson docs, runnable code, "
       "practice assignments, real-world scenarios, Top-50 interview Q&A and revision packs. "
       "Pick a project in the sidebar — or use the search.</p>"
